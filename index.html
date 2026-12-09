@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Менеджер паролей</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body {
+            background: #FFF8EC;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #DCCCAC;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        header {
+            background: #DCCCAC;
+            color: #546B41;
+            padding: 30px;
+            text-align: center;
+        }
+        header h1 { font-size: 2em; }
+        .subtitle { opacity: 0.8; margin-top: 8px; }
+        .screen { display: none; padding: 30px; }
+        .screen.active { display: block; }
+        .auth-box {
+            max-width: 400px;
+            margin: 40px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .auth-box h2 { text-align: center; color: #546B41; }
+        input, select {
+            padding: 12px;
+            border: 2px solid #546B41;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        input:focus, select:focus { outline: none; border-color: #546B41; }
+        .btn-primary {
+            background: #546B41;
+            color: #FFF8EC;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .btn-primary:hover { background: #ffffff; }
+        .btn-secondary {
+            background: #ffff;
+            color: #2d3748;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .btn-link {
+            background: none;
+            border: none;
+            color: #546B41;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .error { color: #e53e3e; text-align: center; min-height: 20px; }
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            border-bottom: 2px solid #DCCCAC;
+            margin-bottom: 25px;
+        }
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #546B41;
+        }
+        .tab.active { color: #546B41; border-bottom: 3px solid #546B41; font-weight: bold; }
+        .tab.logout { color: #e53e3e; flex: 0 0 auto; padding: 12px 20px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        h2 { color: #546B41; margin-bottom: 20px; }
+        .generator-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        #generated-password {
+            flex: 1;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+            background: #ffffff;
+        }
+        .settings { display: flex; flex-direction: column; gap: 15px; }
+        .checkboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .result-box {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            background: #ffffff;
+            min-height: 80px;
+        }
+        .strength-bar {
+            height: 10px;
+            background: #DCCCAC;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .strength-fill { height: 100%; transition: width 0.3s, background 0.3s; }
+        .list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+        .list-item {
+            background: #DCCCAC;
+            padding: 12px 16px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #546B41;
+        }
+        .list-item .info { flex: 1; }
+        .list-item .info strong { display: block; color: #2d3748; }
+        .list-item .info small { color: #718096; }
+        .list-item button {
+            background: #e53e3e;
+            color: #FFF8EC;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        /* Дорожка ползунка */
+        input[type="range"] {
+            -webkit-appearance: none;      
+            width: 100%;
+            height: 8px;
+            background: #ffffff;            
+            border-radius: 5px;
+            outline: none;
+        }
+
+/* Кружок ползунка (для Chrome, Edge, Safari) */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4a6741;          
+            border-radius: 50%;
+            cursor: pointer;
+}
+
+/* Для Firefox */
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #4a6741;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+}
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #4a6741;   
+            cursor: pointer;
+}
+        .vault-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        .empty { text-align: center; color: #DCCCAC; padding: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Менеджер паролей</h1>
+            <p class="subtitle">Генерация, проверка и хранение паролей</p>
+        </header>
+
+        <section id="auth-screen" class="screen active">
+            <div class="auth-box">
+                <h2 id="auth-title">Вход в аккаунт</h2>
+                <input type="text" id="auth-username" placeholder="Логин">
+                <input type="password" id="auth-password" placeholder="Пароль">
+                <button id="auth-submit" class="btn-primary">Войти</button>
+                <button id="auth-toggle" class="btn-link">Нет аккаунта? Зарегистрироваться</button>
+                <p id="auth-error" class="error"></p>
+            </div>
+        </section>
+
+        <section id="main-screen" class="screen">
+            <nav class="tabs">
+                <button class="tab active" data-tab="generator">Генератор</button>
+                <button class="tab" data-tab="checker">Проверка</button>
+                <button class="tab" data-tab="history">История</button>
+                <button class="tab" data-tab="vault">Хранилище</button>
+                <button id="logout-btn" class="tab logout">Выйти</button>
+            </nav>
+
+            <div id="generator" class="tab-content active">
+                <h2>Генератор паролей</h2>
+                <div class="generator-box">
+                    <input type="text" id="generated-password" readonly placeholder="Нажмите «Сгенерировать»">
+                    <button id="copy-btn" class="btn-secondary">Копировать</button>
+                </div>
+                <div class="settings">
+                    <label>Длина пароля: <span id="length-value">12</span></label>
+                    <input type="range" id="length" min="4" max="32" value="12">
+                    <label>Набор символов:</label>
+                    <div class="checkboxes">
+                        <label><input type="checkbox" id="use-lower" checked> Строчные (a-z)</label>
+                        <label><input type="checkbox" id="use-upper" checked> Заглавные (A-Z)</label>
+                        <label><input type="checkbox" id="use-digits" checked> Цифры (0-9)</label>
+                        <label><input type="checkbox" id="use-symbols"> Спецсимволы (!@#$...)</label>
+                    </div>
+                    <button id="generate-btn" class="btn-primary">Сгенерировать</button>
+                </div>
+            </div>
+
+            <div id="checker" class="tab-content">
+                <h2>Проверка сложности пароля</h2>
+                <input type="text" id="check-password" placeholder="Введите пароль для проверки">
+                <div id="check-result" class="result-box"></div>
+                <button id="check-btn" class="btn-primary">Проверить</button>
+            </div>
+
+            <div id="history" class="tab-content">
+                <h2>История проверенных паролей</h2>
+                <div id="history-list" class="list"></div>
+                <button id="clear-history" class="btn-secondary">Очистить историю</button>
+            </div>
+
+            <div id="vault" class="tab-content">
+                <h2>Хранилище паролей</h2>
+                <div class="vault-form">
+                    <input type="text" id="vault-site" placeholder="Сайт / сервис">
+                    <input type="text" id="vault-login" placeholder="Логин">
+                    <input type="text" id="vault-password" placeholder="Пароль">
+                    <button id="vault-save" class="btn-primary">Сохранить</button>
+                </div>
+                <div id="vault-list" class="list"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let isLoginMode = true;
+
+        const authScreen = document.getElementById('auth-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const authTitle = document.getElementById('auth-title');
+        const authSubmit = document.getElementById('auth-submit');
+        const authToggle = document.getElementById('auth-toggle');
+        const authError = document.getElementById('auth-error');
+
+        authToggle.addEventListener('click', () => {
+            isLoginMode = !isLoginMode;
+            authTitle.textContent = isLoginMode ? 'Вход в аккаунт' : 'Регистрация';
+            authSubmit.textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+            authToggle.textContent = isLoginMode ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти';
+            authError.textContent = '';
+        });
+
+        authSubmit.addEventListener('click', () => {
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+            if (!username || !password) {
+                authError.textContent = 'Заполните все поля';
+                return;
+            }
+            const users = JSON.parse(localStorage.getItem('users') || '{}');
+            if (isLoginMode) {
+                if (users[username] && users[username] === password) {
+                    currentUser = username;
+                    showMainScreen();
+                } else {
+                    authError.textContent = 'Неверный логин или пароль';
+                }
+            } else {
+                if (users[username]) {
+                    authError.textContent = 'Такой логин уже существует';
+                    return;
+                }
+                users[username] = password;
+                localStorage.setItem('users', JSON.stringify(users));
+                currentUser = username;
+                showMainScreen();
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            currentUser = null;
+            mainScreen.classList.remove('active');
+            authScreen.classList.add('active');
+            document.getElementById('auth-username').value = '';
+            document.getElementById('auth-password').value = '';
+        });
+
+        function showMainScreen() {
+            authScreen.classList.remove('active');
+            mainScreen.classList.add('active');
+            renderHistory();
+            renderVault();
+        }
+
+        document.querySelectorAll('.tab[data-tab]').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        const lengthInput = document.getElementById('length');
+        const lengthValue = document.getElementById('length-value');
+        lengthInput.addEventListener('input', () => {
+            lengthValue.textContent = lengthInput.value;
+        });
+
+        document.getElementById('generate-btn').addEventListener('click', () => {
+            const length = parseInt(lengthInput.value);
+            const useLower = document.getElementById('use-lower').checked;
+            const useUpper = document.getElementById('use-upper').checked;
+            const useDigits = document.getElementById('use-digits').checked;
+            const useSymbols = document.getElementById('use-symbols').checked;
+            if (!useLower && !useUpper && !useDigits && !useSymbols) {
+                alert('Выберите хотя бы один набор символов!');
+                return;
+            }
+            let chars = '';
+            if (useLower) chars += 'abcdefghijklmnopqrstuvwxyz';
+            if (useUpper) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            if (useDigits) chars += '0123456789';
+            if (useSymbols) chars += '!@#$%^&*()-_=+[]{};:,.<>?';
+            let password = '';
+            for (let i = 0; i < length; i++) {
+                password += chars[Math.floor(Math.random() * chars.length)];
+            }
+            document.getElementById('generated-password').value = password;
+        });
+
+        document.getElementById('copy-btn').addEventListener('click', () => {
+            const pwd = document.getElementById('generated-password');
+            if (!pwd.value) return;
+            pwd.select();
+            document.execCommand('copy');
+            alert('Пароль скопирован!');
+        });
+
+        document.getElementById('check-btn').addEventListener('click', () => {
+            const password = document.getElementById('check-password').value;
+            const result = document.getElementById('check-result');
+            if (!password) {
+                result.innerHTML = '<p style="color:#e53e3e">Введите пароль</p>';
+                return;
+            }
+            let score = 0;
+            const checks = [];
+            if (password.length >= 8) { score++; checks.push('✓ Длина ≥ 8 символов'); }
+            else checks.push('✗ Длина < 8 символов');
+            if (/[a-z]/.test(password)) { score++; checks.push('✓ Есть строчные буквы'); }
+            else checks.push('✗ Нет строчных букв');
+            if (/[A-Z]/.test(password)) { score++; checks.push('✓ Есть заглавные буквы'); }
+            else checks.push('✗ Нет заглавных букв');
+            if (/[0-9]/.test(password)) { score++; checks.push('✓ Есть цифры'); }
+            else checks.push('✗ Нет цифр');
+            if (/[^a-zA-Z0-9]/.test(password)) { score++; checks.push('✓ Есть спецсимволы'); }
+            else checks.push('✗ Нет спецсимволов');
+            let strength, color, percent;
+            if (score <= 2) { strength = 'Слабый'; color = '#e53e3e'; percent = 25; }
+            else if (score <= 3) { strength = 'Средний'; color = '#ed8936'; percent = 50; }
+            else if (score <= 4) { strength = 'Хороший'; color = '#ecc94b'; percent = 75; }
+            else { strength = 'Надёжный'; color = '#48bb78'; percent = 100; }
+            result.innerHTML = `
+                <strong>Сложность: <span style="color:${color}">${strength}</span></strong>
+                <div class="strength-bar"><div class="strength-fill" style="width:${percent}%;background:${color}"></div></div>
+                <p>Длина: ${password.length} символов</p>
+                ${checks.map(c => `<p>${c}</p>`).join('')}
+            `;
+            saveToHistory(password, strength);
+        });
+
+        function saveToHistory(password, strength) {
+            const key = `history_${currentUser}`;
+            const history = JSON.parse(localStorage.getItem(key) || '[]');
+            history.unshift({ password, strength, date: new Date().toLocaleString('ru-RU') });
+            if (history.length > 20) history.pop();
+            localStorage.setItem(key, JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (!currentUser) return;
+            const list = document.getElementById('history-list');
+            const history = JSON.parse(localStorage.getItem(`history_${currentUser}`) || '[]');
+            if (history.length === 0) {
+                list.innerHTML = '<p class="empty">История пуста</p>';
+                return;
+            }
+            list.innerHTML = history.map((item, i) => `
+                <div class="list-item">
+                    <div class="info">
+                        <strong>${item.password}</strong>
+                        <small>${item.strength} • ${item.date}</small>
+                    </div>
+                    <button onclick="deleteHistory(${i})">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteHistory(index) {
+            const key = `history_${currentUser}`;
+            const history = JSON.parse(localStorage.getItem(key) || '[]');
+            history.splice(index, 1);
+            localStorage.setItem(key, JSON.stringify(history));
+            renderHistory();
+        }
+
+        document.getElementById('clear-history').addEventListener('click', () => {
+            if (confirm('Очистить всю историю?')) {
+                localStorage.removeItem(`history_${currentUser}`);
+                renderHistory();
+            }
+        });
+
+        document.getElementById('vault-save').addEventListener('click', () => {
+            const site = document.getElementById('vault-site').value.trim();
+            const login = document.getElementById('vault-login').value.trim();
+            const password = document.getElementById('vault-password').value.trim();
+            if (!site || !login || !password) {
+                alert('Заполните все поля');
+                return;
+            }
+            const key = `vault_${currentUser}`;
+            const vault = JSON.parse(localStorage.getItem(key) || '[]');
+            vault.push({ site, login, password, date: new Date().toLocaleString('ru-RU') });
+            localStorage.setItem(key, JSON.stringify(vault));
+            document.getElementById('vault-site').value = '';
+            document.getElementById('vault-login').value = '';
+            document.getElementById('vault-password').value = '';
+            renderVault();
+        });
+
+        function renderVault() {
+            if (!currentUser) return;
+            const list = document.getElementById('vault-list');
+            const vault = JSON.parse(localStorage.getItem(`vault_${currentUser}`) || '[]');
+            if (vault.length === 0) {
+                list.innerHTML = '<p class="empty">Хранилище пусто</p>';
+                return;
+            }
+            list.innerHTML = vault.map((item, i) => `
+                <div class="list-item">
+                    <div class="info">
+                        <strong>${item.site}</strong>
+                        <small>Логин: ${item.login} • Пароль: ${item.password}</small>
+                    </div>
+                    <button onclick="deleteVault(${i})">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function deleteVault(index) {
+            const key = `vault_${currentUser}`;
+            const vault = JSON.parse(localStorage.getItem(key) || '[]');
+            vault.splice(index, 1);
+            localStorage.setItem(key, JSON.stringify(vault));
+            renderVault();
+        }
+    </script>
+</body>
+</html>
